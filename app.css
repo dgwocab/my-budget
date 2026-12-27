@@ -19,7 +19,7 @@ svg{width:1.5rem;height:1.5rem;flex:none;fill:none;stroke:currentColor;stroke-wi
 .row.fill em{margin-left:auto}.row.fill{font-weight:600}
 .flow{background:var(--c);border-radius:18px;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;width:100%;font-weight:600}.flow em{font-size:2.2rem}
 .left{display:flex;justify-content:space-between;align-items:center;border-top:2px solid var(--t);padding:8px 5px 0;font-weight:600;font-size:1.1rem}.left b{font-size:1.75rem}
-.foot{margin-top:auto;position:sticky;bottom:0;background:var(--p);padding:10px 0 calc(12px + env(safe-area-inset-bottom));display:grid;gap:8px}
+.foot{z-index:3;margin-top:auto;position:sticky;bottom:0;background:var(--p);padding:10px 0 calc(12px + env(safe-area-inset-bottom));display:grid;gap:8px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .btn{display:block;width:100%;background:var(--t);color:#fff;border:2px solid var(--t);border-radius:16px;padding:14px 8px;min-height:54px;font-weight:600;text-align:center;font-size:1.05rem}.btn.o{background:var(--c);color:var(--t)}
 .meter{height:11px;border-radius:6px;background:var(--p);margin:0 0 10px;overflow:hidden}.meter i{display:block;height:100%;border-radius:6px;background:var(--t)}.meter.tall{height:26px;border-radius:13px;margin:12px 0}
@@ -34,6 +34,13 @@ input::-webkit-date-and-time-value{text-align:left}input::placeholder{color:#6d6
 .dots{display:flex;justify-content:center;gap:18px;margin:10px 0 14px}.dots i{width:20px;height:20px;border-radius:50%;border:2px solid var(--t)}.dots .y{background:var(--t)}
 .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.keys button{background:var(--c);border-radius:16px;min-height:66px;font-size:1.6rem;font-weight:500;text-align:center}
 .gap{height:5vh}ol,ul{margin:0;padding-left:1.4em}li{margin:9px 0}
-#say{position:fixed;left:16px;right:16px;top:calc(12px + env(safe-area-inset-top));pointer-events:none;z-index:2;max-width:448px;margin:auto;background:var(--t);color:#fff;border-radius:14px;padding:14px;text-align:center;font-weight:600}#say:empty{display:none}
+#say{position:fixed;left:16px;right:16px;top:calc(12px + env(safe-area-inset-top));pointer-events:none;z-index:4;max-width:448px;margin:auto;background:var(--t);color:#fff;border-radius:14px;padding:14px;text-align:center;font-weight:600}#say:empty{display:none}
 .practice{background:#fff;border-radius:12px;padding:9px 12px;font-size:.88rem;text-align:center}
+/* swipe left to delete */
+.card:has(.sw){overflow:hidden}
+.sw{position:relative;overflow:hidden;margin:0 -14px}.sw .row{position:relative;z-index:1;background:var(--c);padding:5px 14px;touch-action:pan-y;transition:transform .2s;-webkit-user-select:none;user-select:none}.sw.drag .row{transition:none}
+.sw+.sw::before,.sw+.row::before,.row+.sw::before{content:"";position:absolute;z-index:2;top:0;left:14px;right:14px;border-top:1px solid var(--l)}.sw+.row{position:relative;border:0}.sw+.row::before{left:0;right:0}
+.del{position:absolute;inset:0 0 0 auto;width:104px;background:#b3261e;color:#fff;font-weight:600;text-align:center;visibility:hidden}.sw.on .del{visibility:visible}
+#say.low{top:auto;bottom:calc(92px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px;text-align:left}#say.low:empty{display:none}#say span{overflow-wrap:anywhere}#say button{pointer-events:auto;min-height:44px;padding:0 14px;background:var(--p);color:var(--t);border-radius:10px;flex:none}
+@media(prefers-reduced-motion:reduce){.sw .row{transition:none}}
 [hidden]{display:none!important}

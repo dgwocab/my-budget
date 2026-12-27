@@ -96,8 +96,13 @@ const cur = () => stack[stack.length - 1];
 const month = () => { for (let i = stack.length - 1; i >= 0; i--) if (stack[i].m) return stack[i].m; return today().slice(0, 7); };
 const go = v => { $('say').textContent = ''; stack.push(v); render(); };
 const back = (n = 1) => { stack.splice(Math.max(1, stack.length - n)); render(); };
-function say(t) { $('say').textContent = t; clearTimeout(sayTimer); sayTimer = setTimeout(() => $('say').textContent = '', 3500); }
+function say(t, undo) {
+  const s = $('say'); s.textContent = t; s.className = undo ? 'low' : ''; clearTimeout(sayTimer);
+  if (undo) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { say(''); if (!locked) undo(); }; s.append(b); }
+  sayTimer = setTimeout(() => s.textContent = '', undo ? 8000 : 3500);
+}
 function render(stay) {
+  sw = opened = null;
   const y = scrollY, v = broken ? { n: 'broken' } : locked ? { n: 'lock' } : cur();
   $('app').innerHTML = (PRACTICE ? '<div class="practice">Practice copy. Please use made-up numbers here.</div>' : '') + V[v.n](v);
   if (stay) scrollTo(0, y); else { scrollTo(0, 0); const h = document.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
@@ -108,7 +113,9 @@ const BACK = '<button class="back" data-a="back">\u2039 Back</button>';
 const head = t => `${BACK}<h1>${t}</h1>`;
 const btn = (t, a, x = '', o = '') => `<button class="btn ${o}" data-a="${a}" ${x}>${t}</button>`;
 const foot = h => `<div class="foot">${h}</div>`;
-const line = (i, a = 'edit') => `<button class="row" data-a="${a}" data-id="${i.id}"><span>${esc(i.title)}<small>${showDate(i.date)}${i.where ? ' \u00b7 ' + esc(i.where) : ''}</small></span><b>${signed(i)}</b><em aria-hidden="true">\u203a</em></button>`;
+const row = (i, a) => `<button class="row" data-a="${a}" data-id="${i.id}"><span>${esc(i.title)}<small>${showDate(i.date)}${i.where ? ' \u00b7 ' + esc(i.where) : ''}</small></span><b>${signed(i)}</b><em aria-hidden="true">\u203a</em></button>`;
+/* One-time entries can be swiped left to show a Delete button. */
+const line = (i, a = 'edit') => a === 'edit' ? `<div class="sw">${row(i, a)}<button class="del" data-a="swdel" data-id="${i.id}">Delete</button></div>` : row(i, a);
 const plain = (a, b) => `<div class="row"><span>${a}</span><b>${b}</b></div>`;
 const card = (h, x = '') => `<div class="card ${x}">${h}</div>`;
 const none = t => card(`<p class="c">${t}</p>`, 'pad');
@@ -131,7 +138,7 @@ const V = {
   in() {
     const m = month(), a = inMonth(m, 'in').sort(byDate), f = m === today().slice(0, 7) ? later('in') : [];
     return `${BACK}<h1 class="month">${showMonth(m)}</h1><div class="c">Income${big(plus(sum(a)), 3)}</div>
-    ${a.length ? card(a.map(i => line(i)).join('')) : none('No income added yet.')}
+    ${a.length ? card(a.map(i => line(i)).join('')) + '<p class="c">Tap an entry to fix it. Swipe left to delete it.</p>' : none('No income added yet.')}
     ${f.length ? `<h2>Coming later, not counted yet</h2>${card(f.map(i => line(i, i.go)).join(''))}` : ''}
     ${foot(btn('Add income', 'add', 'data-t="in"'))}`;
   },
@@ -144,7 +151,7 @@ const V = {
   cat(v) {
     const c = catOf(v.id), a = inMonth(month(), 'out').filter(i => i.cat === v.id).sort(byDate);
     return `${BACK}<h1 class="month">${showMonth(month())}</h1><div class="c">${esc(c.name)}${big(minus(sum(a)), 3)}</div>
-    ${a.length ? card(a.map(i => line(i)).join('')) + '<p class="c">Tap an expense to fix or delete it</p>' : none('Nothing here yet.')}
+    ${a.length ? card(a.map(i => line(i)).join('')) + '<p class="c">Tap an expense to fix it. Swipe left to delete it.</p>' : none('Nothing here yet.')}
     <button class="link" data-a="editcat" data-id="${v.id}">Rename or remove this category</button>
     ${foot(btn(`Add to ${esc(c.name)}`, 'add', `data-t="out" data-c="${v.id}"`))}`;
   },
@@ -304,6 +311,11 @@ const A = {
     const v = cur(), d = v.d;
     go({ n: 'ask', t: 'Delete this?', p: v.rep ? `${d.title} will stop repeating. Entries already added will stay.` : `${d.title}, ${showDate(isDate(d.date) ? d.date : today())}`, yes: 'Yes, delete', no: 'No, keep it', f: () => { if (change(() => { const l = v.rep ? 'reps' : 'items'; S[l] = S[l].filter(i => i.id !== d.id); })) { back(2); say('Deleted.'); } } });
   },
+  swdel: b => {
+    const k = S.items.findIndex(i => i.id === b.id), was = S.items[k]; if (!was) return;
+    if (!change(() => { S.items.splice(k, 1); })) return;
+    render(true); say(`${was.title} was deleted.`, () => { if (change(() => { S.items.splice(k, 0, was); })) { render(true); say('It is back.'); } });
+  },
   yes: () => cur().f(),
   newcat: () => go({ n: 'catform', name: '', icon: 'tag', pick: cur().n === 'form' }),
   editcat: b => { const c = catOf(b.id); go({ n: 'catform', id: c.id, name: c.name, icon: c.icon }); },
@@ -350,7 +362,45 @@ const A = {
   },
   skip: () => { stack = [{ n: 'home' }]; render(); }
 };
+/* ---------- swiping a row left ---------- */
+let sw = null, opened = null, swiped = false;
+const WIDE = 104;
+const slide = (el, x, now) => { el.classList.toggle('drag', !!now); el.classList.toggle('on', x < 0); el.firstElementChild.style.transform = x ? `translateX(${x}px)` : ''; };
+const shut = () => { if (opened) slide(opened, 0); opened = null; };
+$('app').addEventListener('pointerdown', e => {
+  swiped = false; const el = e.target.closest('.sw');
+  if (opened && opened !== el) { shut(); swiped = true; }
+  if (el && !e.target.closest('.del') && e.isPrimary) sw = { el, id: e.pointerId, x: e.clientX, y: e.clientY, from: opened === el ? -WIDE : 0, at: 0, on: false };
+});
+$('app').addEventListener('pointermove', e => {
+  if (!sw || e.pointerId !== sw.id) return;
+  const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+  if (!sw.on) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }
+    if (Math.abs(dx) < 10) return;
+    sw.on = true; try { sw.el.setPointerCapture(e.pointerId); } catch {}
+  }
+  sw.at = Math.max(-WIDE, Math.min(0, sw.from + dx)); slide(sw.el, sw.at, true);
+});
+const drop = e => {
+  if (!sw || e.pointerId !== sw.id) return;
+  const s = sw; sw = null; if (!s.on) return;
+  swiped = true; const open = e.type === 'pointerup' ? s.at < -WIDE / 2 : s.from < 0;
+  slide(s.el, open ? -WIDE : 0); opened = open ? s.el : null;
+};
+/* A quick tap right after a swipe may never become a click, so Delete acts as the finger lifts. */
+let pressed = null;
+$('app').addEventListener('pointerdown', e => { pressed = e.isPrimary ? e.target.closest('.del') : null; });
+$('app').addEventListener('pointerup', e => {
+  const b = pressed; pressed = null;
+  if (b && b.isConnected && document.elementFromPoint(e.clientX, e.clientY) === b) { swiped = true; A.swdel(b.dataset); }
+});
+$('app').addEventListener('pointerup', drop);
+$('app').addEventListener('pointercancel', drop);
+
 $('app').addEventListener('click', e => {
+  if (swiped) { swiped = false; if (e.detail) return; }
+  if (opened && !e.target.closest('.del')) return shut();
   const b = e.target.closest('[data-a]'); if (!b) return;
   if (b.dataset.a === 'back' && cur().lock) { locked = true; stack = [{ n: 'home' }]; return render(); }
   A[b.dataset.a](b.dataset);
