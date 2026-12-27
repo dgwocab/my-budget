@@ -97,7 +97,7 @@ const month = () => { for (let i = stack.length - 1; i >= 0; i--) if (stack[i].m
 const go = v => { $('say').textContent = ''; stack.push(v); render(); };
 const back = (n = 1) => { stack.splice(Math.max(1, stack.length - n)); render(); };
 function say(t, undo) {
-  const s = $('say'); s.textContent = t; s.className = undo ? 'low' : ''; clearTimeout(sayTimer);
+  const s = $('say'); s.textContent = t; s.className = undo ? 'low' : ''; s.style.bottom = undo ? `${(document.querySelector('.foot')?.offsetHeight || 0) + 8}px` : ''; clearTimeout(sayTimer);
   if (undo) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { say(''); if (!locked) undo(); }; s.append(b); }
   sayTimer = setTimeout(() => s.textContent = '', undo ? 8000 : 3500);
 }
@@ -113,7 +113,7 @@ const BACK = '<button class="back" data-a="back">\u2039 Back</button>';
 const head = t => `${BACK}<h1>${t}</h1>`;
 const btn = (t, a, x = '', o = '') => `<button class="btn ${o}" data-a="${a}" ${x}>${t}</button>`;
 const foot = h => `<div class="foot">${h}</div>`;
-const row = (i, a) => `<button class="row" data-a="${a}" data-id="${i.id}"><span>${esc(i.title)}<small>${showDate(i.date)}${i.where ? ' \u00b7 ' + esc(i.where) : ''}</small></span><b>${signed(i)}</b><em aria-hidden="true">\u203a</em></button>`;
+const row = (i, a) => `<button class="row" data-a="${a}" data-id="${i.id}"><span>${esc(i.title)}<small>${showDate(i.date)}${i.where ? ' \u00b7 <strong>' + esc(i.where) + '</strong>' : ''}</small></span><b>${signed(i)}</b><em aria-hidden="true">\u203a</em></button>`;
 /* One-time entries can be swiped left to show a Delete button. */
 const line = (i, a = 'edit') => a === 'edit' ? `<div class="sw">${row(i, a)}<button class="del" data-a="swdel" data-id="${i.id}">Delete</button></div>` : row(i, a);
 const plain = (a, b) => `<div class="row"><span>${a}</span><b>${b}</b></div>`;
@@ -152,8 +152,7 @@ const V = {
     const c = catOf(v.id), a = inMonth(month(), 'out').filter(i => i.cat === v.id).sort(byDate);
     return `${BACK}<h1 class="month">${showMonth(month())}</h1><div class="c">${esc(c.name)}${big(minus(sum(a)), 3)}</div>
     ${a.length ? card(a.map(i => line(i)).join('')) + '<p class="c">Tap an expense to fix it. Swipe left to delete it.</p>' : none('Nothing here yet.')}
-    <button class="link" data-a="editcat" data-id="${v.id}">Rename or remove this category</button>
-    ${foot(btn(`Add to ${esc(c.name)}`, 'add', `data-t="out" data-c="${v.id}"`))}`;
+    ${foot(btn(`Add to ${esc(c.name)}`, 'add', `data-t="out" data-c="${v.id}"`) + `<button class="link" data-a="editcat" data-id="${v.id}">Rename or remove this category</button>`)}`;
   },
   form(v) {
     const d = v.d, out = d.type === 'out', t = v.rep ? (d.id ? 'Fix repeating item' : out ? 'Add a repeating bill' : 'Add repeating income') : d.id ? (out ? 'Fix expense' : 'Fix income') : out ? 'Add expense' : 'Add income';
