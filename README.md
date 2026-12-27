@@ -1,6 +1,6 @@
 # My Budget
 
-A simple budget app for iPhone. It shows money coming in, money going out and what is left over.
+A simple budget app for iPhone. It shows income, expenses and what is left over.
 
 Everything you enter is saved only on your own phone. The app has no account, ads or tracking, and sends nothing anywhere.
 

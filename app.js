@@ -52,8 +52,8 @@ function clean(d) { // accepts only well-formed information, or throws
   const type = s => { if (s !== 'in' && s !== 'out') throw Error('type'); return s; };
   const o = { v: 1, cats: d.cats.map(c => ({ id: id(c.id), name: str(c.name, 24), icon: Object.hasOwn(ICONS, c.icon) ? c.icon : 'tag' })) };
   const cat = i => { if (i.type === 'in') return null; if (!o.cats.some(c => c.id === i.cat)) throw Error('category'); return i.cat; };
-  o.items = d.items.map(i => ({ id: id(i.id), type: type(i.type), cents: money(i.cents), title: str(i.title, 40), date: date(i.date), cat: cat(i), rep: i.rep ? id(i.rep) : null }));
-  o.reps = d.reps.map(i => { const day = +i.day; if (!(day >= 1 && day <= 31)) throw Error('day'); return { id: id(i.id), type: type(i.type), cents: money(i.cents), title: str(i.title, 40), next: date(i.next), day, cat: cat(i) }; });
+  o.items = d.items.map(i => ({ id: id(i.id), type: type(i.type), cents: money(i.cents), title: str(i.title, 40), where: str(i.where ?? '', 40), date: date(i.date), cat: cat(i), rep: i.rep ? id(i.rep) : null }));
+  o.reps = d.reps.map(i => { const day = +i.day; if (!(day >= 1 && day <= 31)) throw Error('day'); return { id: id(i.id), type: type(i.type), cents: money(i.cents), title: str(i.title, 40), where: str(i.where ?? '', 40), next: date(i.next), day, cat: cat(i) }; });
   o.goal = d.goal ? { name: str(d.goal.name, 40), target: money(d.goal.target), saved: money(d.goal.saved) } : null;
   o.pin = d.pin && typeof d.pin.salt === 'string' && typeof d.pin.hash === 'string' ? { salt: d.pin.salt, hash: d.pin.hash } : null;
   o.backup = d.backup && isDate(d.backup) ? d.backup : null;
@@ -75,7 +75,7 @@ function change(fn) {
 function fillRepeats() { // adds each repeating item once its day arrives
   const t = today(); let n = 0;
   for (const r of S.reps) while (r.next <= t) {
-    S.items.push({ id: uid(), type: r.type, cents: r.cents, title: r.title, date: r.next, cat: r.cat, rep: r.id });
+    S.items.push({ id: uid(), type: r.type, cents: r.cents, title: r.title, where: r.where, date: r.next, cat: r.cat, rep: r.id });
     r.next = nextMonth(r.next, r.day); n++;
   }
   return n;
@@ -108,7 +108,7 @@ const BACK = '<button class="back" data-a="back">\u2039 Back</button>';
 const head = t => `${BACK}<h1>${t}</h1>`;
 const btn = (t, a, x = '', o = '') => `<button class="btn ${o}" data-a="${a}" ${x}>${t}</button>`;
 const foot = h => `<div class="foot">${h}</div>`;
-const line = (i, a = 'edit') => `<button class="row" data-a="${a}" data-id="${i.id}"><span>${esc(i.title)}<small>${showDate(i.date)}</small></span><b>${signed(i)}</b><em aria-hidden="true">\u203a</em></button>`;
+const line = (i, a = 'edit') => `<button class="row" data-a="${a}" data-id="${i.id}"><span>${esc(i.title)}<small>${showDate(i.date)}${i.where ? ' \u00b7 ' + esc(i.where) : ''}</small></span><b>${signed(i)}</b><em aria-hidden="true">\u203a</em></button>`;
 const plain = (a, b) => `<div class="row"><span>${a}</span><b>${b}</b></div>`;
 const card = (h, x = '') => `<div class="card ${x}">${h}</div>`;
 const none = t => card(`<p class="c">${t}</p>`, 'pad');
@@ -122,24 +122,24 @@ const V = {
   home(v) {
     const m = month(), i = sum(inMonth(m, 'in')), out = inMonth(m, 'out'), o = sum(out), l = i - o;
     return `${v.m ? BACK : ''}<h1 class="month">${showMonth(m)}</h1>
-    <button class="flow" data-a="in"><span>Money coming in${big(plus(i), 2.7)}</span><em aria-hidden="true">\u203a</em></button>
-    <button class="flow" data-a="out"><span>Money going out${big(minus(o), 2.7)}</span><em aria-hidden="true">\u203a</em></button>
+    <button class="flow" data-a="in"><span>Income${big(plus(i), 2.7)}</span><em aria-hidden="true">\u203a</em></button>
+    <button class="flow" data-a="out"><span>Expenses${big(minus(o), 2.7)}</span><em aria-hidden="true">\u203a</em></button>
     <div class="left">Left over<b>${left(l)}</b></div>
     ${card(S.cats.map(c => `<button class="row" data-a="cat" data-id="${c.id}">${ic(c.icon)}<span>${esc(c.name)}</span><b>${minus(sum(out.filter(x => x.cat === c.id)))}</b><em aria-hidden="true">\u203a</em></button>`).join('') + '<button class="row" data-a="newcat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span><strong>Add a category</strong></span></button>')}
-    ${foot(`<div class="two">${btn('Add income', 'add', 'data-t="in"', 'o') + btn('Add spending', 'add', 'data-t="out"')}</div>${v.m ? '' : '<button class="link" data-a="more">More</button>'}`)}`;
+    ${foot(`<div class="two">${btn('Add income', 'add', 'data-t="in"', 'o') + btn('Add expense', 'add', 'data-t="out"')}</div>${v.m ? '' : '<button class="link" data-a="more">More</button>'}`)}`;
   },
   in() {
     const m = month(), a = inMonth(m, 'in').sort(byDate), f = m === today().slice(0, 7) ? later('in') : [];
-    return `${BACK}<h1 class="month">${showMonth(m)}</h1><div class="c">Money coming in${big(plus(sum(a)), 3)}</div>
+    return `${BACK}<h1 class="month">${showMonth(m)}</h1><div class="c">Income${big(plus(sum(a)), 3)}</div>
     ${a.length ? card(a.map(i => line(i)).join('')) : none('No income added yet.')}
     ${f.length ? `<h2>Coming later, not counted yet</h2>${card(f.map(i => line(i, i.go)).join(''))}` : ''}
     ${foot(btn('Add income', 'add', 'data-t="in"'))}`;
   },
   out() {
     const m = month(), a = inMonth(m, 'out'), g = S.cats.map(c => ({ c, n: sum(a.filter(i => i.cat === c.id)) })).filter(x => x.n).sort((x, y) => y.n - x.n);
-    return `${BACK}<h1 class="month">${showMonth(m)}</h1><div class="c">Money going out${big(minus(sum(a)), 3)}</div>
-    ${g.length ? card(g.map(x => `<button class="row" data-a="cat" data-id="${x.c.id}">${ic(x.c.icon)}<span>${esc(x.c.name)}</span><b>${minus(x.n)}</b><em aria-hidden="true">\u203a</em></button><div class="meter" aria-hidden="true"><i style="width:${Math.max(2, x.n / g[0].n * 100)}%"></i></div>`).join('')) : none('No spending added yet.')}
-    ${foot(btn('Add spending', 'add', 'data-t="out"'))}`;
+    return `${BACK}<h1 class="month">${showMonth(m)}</h1><div class="c">Expenses${big(minus(sum(a)), 3)}</div>
+    ${g.length ? card(g.map(x => `<button class="row" data-a="cat" data-id="${x.c.id}">${ic(x.c.icon)}<span>${esc(x.c.name)}</span><b>${minus(x.n)}</b><em aria-hidden="true">\u203a</em></button><div class="meter" aria-hidden="true"><i style="width:${Math.max(2, x.n / g[0].n * 100)}%"></i></div>`).join('')) : none('No expenses added yet.')}
+    ${foot(btn('Add expense', 'add', 'data-t="out"'))}`;
   },
   cat(v) {
     const c = catOf(v.id), a = inMonth(month(), 'out').filter(i => i.cat === v.id).sort(byDate);
@@ -149,9 +149,10 @@ const V = {
     ${foot(btn(`Add to ${esc(c.name)}`, 'add', `data-t="out" data-c="${v.id}"`))}`;
   },
   form(v) {
-    const d = v.d, out = d.type === 'out', t = v.rep ? (d.id ? 'Fix repeating item' : out ? 'Add a repeating bill' : 'Add repeating income') : d.id ? (out ? 'Fix spending' : 'Fix income') : out ? 'Add spending' : 'Add income';
+    const d = v.d, out = d.type === 'out', t = v.rep ? (d.id ? 'Fix repeating item' : out ? 'Add a repeating bill' : 'Add repeating income') : d.id ? (out ? 'Fix expense' : 'Fix income') : out ? 'Add expense' : 'Add income';
     return `${head(t)}${amount('amt', 'How much?', d.amt, out ? '\u2212' : '+')}
     ${field('title', 'What was it?'.replace('was', v.rep ? 'is' : 'was'), d.title, `maxlength="40" autocapitalize="sentences" enterkeyhint="done" placeholder="${v.rep ? out ? 'Such as Rent' : 'Such as Paycheck' : out ? 'Such as Groceries' : 'Such as Paycheck'}"`)}
+    ${field('where', 'Where? (optional)', d.where || '', `maxlength="40" autocapitalize="words" enterkeyhint="done" placeholder="${out ? 'Such as a restaurant or store' : 'Such as where you worked'}"`)}
     ${field('date', v.rep ? (d.id ? 'What is the next date?' : 'What is the first date?') : d.date === today() ? 'What date? (today)' : 'What date?', d.date, 'type="date" required')}
     ${v.rep ? '<p>It will be added on this day every month.</p>' : ''}
     ${out ? lab('Which category?', S.cats.map(c => `<button class="cat" data-a="pick" data-id="${c.id}" aria-pressed="${c.id === d.cat}">${ic(c.icon)}${esc(c.name)}</button>`).join('') + '<button class="cat new" data-a="newcat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New</button>') : ''}
@@ -159,8 +160,8 @@ const V = {
   },
   saved(v) {
     const i = v.i, r = v.rep, m = i.date.slice(0, 7), f = !r && i.date > today();
-    return `<div class="gap"></div><h1>Saved</h1>${card(`<h2>${esc(i.title)}</h2>${plain('Amount', signed(i))}${plain(r ? 'Next date' : 'Date', showDate(i.date))}${i.cat ? plain('Category', esc(catOf(i.cat).name)) : ''}`, 'pad')}
-    ${r ? none('This will be added every month.') : f ? none(`This will be counted on ${showDate(i.date)}.`) : card(plain('Money coming in', plus(sum(inMonth(m, 'in')))) + plain('Money going out', minus(sum(inMonth(m, 'out')))) + plain('Left over', left(sum(inMonth(m, 'in')) - sum(inMonth(m, 'out')))))}
+    return `<div class="gap"></div><h1>Saved</h1>${card(`<h2>${esc(i.title)}</h2>${plain('Amount', signed(i))}${i.where ? plain('Where', esc(i.where)) : ''}${plain(r ? 'Next date' : 'Date', showDate(i.date))}${i.cat ? plain('Category', esc(catOf(i.cat).name)) : ''}`, 'pad')}
+    ${r ? none('This will be added every month.') : f ? none(`This will be counted on ${showDate(i.date)}.`) : card(plain('Income', plus(sum(inMonth(m, 'in')))) + plain('Expenses', minus(sum(inMonth(m, 'out')))) + plain('Left over', left(sum(inMonth(m, 'in')) - sum(inMonth(m, 'out')))))}
     ${foot(btn('Undo', 'undo', '', 'o') + btn('Done', 'done'))}`;
   },
   ask(v) { return `<div class="gap"></div><h1>${esc(v.t)}</h1><p class="c">${esc(v.p)}</p>${foot(btn(v.no, 'back', '', 'o') + btn(v.yes, 'yes'))}`; },
@@ -183,7 +184,7 @@ const V = {
   },
   past() {
     const ms = [...new Set([today().slice(0, 7), ...S.items.filter(i => i.date <= today()).map(i => i.date.slice(0, 7))])].sort().reverse();
-    return `${head('Past months')}${ms.map(m => { const i = sum(inMonth(m, 'in')), o = sum(inMonth(m, 'out')); return `<button class="card" data-a="open" data-id="${m}"><span class="row fill">${showMonth(m)}<em aria-hidden="true">\u203a</em></span><span class="row"><span>Money coming in</span><b>${plus(i)}</b></span><span class="row"><span>Money going out</span><b>${minus(o)}</b></span><span class="row"><span><strong>Left over</strong></span><b>${left(i - o)}</b></span></button>`; }).join('')}<div class="gap"></div>`;
+    return `${head('Past months')}${ms.map(m => { const i = sum(inMonth(m, 'in')), o = sum(inMonth(m, 'out')); return `<button class="card" data-a="open" data-id="${m}"><span class="row fill">${showMonth(m)}<em aria-hidden="true">\u203a</em></span><span class="row"><span>Income</span><b>${plus(i)}</b></span><span class="row"><span>Expenses</span><b>${minus(o)}</b></span><span class="row"><span><strong>Left over</strong></span><b>${left(i - o)}</b></span></button>`; }).join('')}<div class="gap"></div>`;
   },
   goal() {
     const g = S.goal;
@@ -266,7 +267,7 @@ $('file').addEventListener('change', async e => {
 });
 
 /* ---------- what each button does ---------- */
-const start = (type, cat, rep) => { const m = month(), t = today(); go({ n: 'form', rep, d: { type, cat: cat && S.cats.some(c => c.id === cat) ? cat : null, amt: '', title: '', date: rep || t.startsWith(m) ? t : `${m}-${p2(daysIn(+m.slice(0, 4), +m.slice(5)))}` } }); };
+const start = (type, cat, rep) => { const m = month(), t = today(); go({ n: 'form', rep, d: { type, cat: cat && S.cats.some(c => c.id === cat) ? cat : null, amt: '', title: '', where: '', date: rep || t.startsWith(m) ? t : `${m}-${p2(daysIn(+m.slice(0, 4), +m.slice(5)))}` } }); };
 const amtText = c => (c / 100).toFixed(c % 100 ? 2 : 0);
 const edit = (i, rep) => i && go({ n: 'form', rep, d: { ...i, date: rep ? i.next : i.date, amt: amtText(i.cents) } });
 const fail = (v, t, id) => { v.err = t; render(true); if (id) $(id).focus(); };
@@ -287,7 +288,7 @@ const A = {
       if (d.id && d.date < today()) return fail(v, 'Please choose today or a later date.', 'date');
       if (d.date < `${+today().slice(0, 4) - 2}${today().slice(4, 8)}01`) return fail(v, 'Please choose a date in the last two years.', 'date');
     }
-    const x = { id: d.id || uid(), type: d.type, cents, title, cat: d.type === 'out' ? d.cat : null };
+    const x = { id: d.id || uid(), type: d.type, cents, title, where: (d.where || '').trim(), cat: d.type === 'out' ? d.cat : null };
     if (v.rep) {
       const old = S.reps.find(r => r.id === x.id);
       Object.assign(x, { next: d.date, day: old && old.next === d.date ? old.day : +d.date.slice(8) });
@@ -355,7 +356,7 @@ $('app').addEventListener('click', e => {
   A[b.dataset.a](b.dataset);
 });
 $('app').addEventListener('input', e => {
-  const v = cur(), k = { amt: 'd', title: 'd', date: 'd' }[e.target.id];
+  const v = cur(), k = { amt: 'd', title: 'd', where: 'd', date: 'd' }[e.target.id];
   if (k) v.d[e.target.id] = e.target.value; else v[e.target.id] = e.target.value;
 });
 $('app').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
@@ -386,5 +387,9 @@ render();
 if (noStore && !PRACTICE) say('This browser is not saving information. Please open the app in Safari.');
 if (!PRACTICE) {
   try { navigator.storage?.persist?.().catch(() => {}); } catch {}
-  if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') {
+    const had = navigator.serviceWorker?.controller;
+    navigator.serviceWorker?.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
+    navigator.serviceWorker?.addEventListener('controllerchange', () => { if (had && !broken && !locked && stack.length === 1 && cur().n === 'home') location.reload(); });
+  }
 }
